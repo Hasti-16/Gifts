@@ -1,0 +1,88 @@
+name: Save gift letters
+on:
+  issues:
+    types:
+      - opened
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: gift-storage
+  cancel-in-progress: false
+jobs:
+  store:
+    if: github.event.issue.title == 'Hasti Gift'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v9
+        with:
+          script: |
+            const owner = context.repo.owner
+            const repo = context.repo.repo
+            const { data: opened } = await github.rest.issues.listForRepo({ owner, repo, state: 'open', per_page: 100 })
+            const batch = opened
+              .filter(issue => issue.title === 'Hasti Gift' && !issue.pull_request)
+              .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+            if (!batch.length) return
+            const batchNumbers = new Set(batch.map(issue => issue.number))
+            const cutoff = Date.now() - 24 * 60 * 60 * 1000
+            const recent = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'all',
+              since: new Date(cutoff).toISOString(),
+              per_page: 100
+            })
+            const counts = new Map()
+            for (const issue of recent) {
+              const login = issue.user?.login
+              if (issue.title === 'Hasti Gift' && login && !batchNumbers.has(issue.number) && new Date(issue.created_at).getTime() >= cutoff) {
+                counts.set(login, (counts.get(login) || 0) + 1)
+              }
+            }
+            const accepted = []
+            const handled = []
+            for (const issue of batch) {
+              handled.push(issue.number)
+              let payload
+              try {
+                payload = JSON.parse(issue.body || '')
+              } catch {
+                continue
+              }
+              const clean = value => typeof value === 'string' ? value.normalize('NFC').replace(/[\\u0000-\\u001f\\u007f]/g, '').trim() : ''
+              const sender = clean(payload.sender)
+              const letter = clean(payload.letter)
+              const login = issue.user?.login
+              if (!login || sender.length < 1 || sender.length > 48 || letter.length < 5 || letter.length > 1200) continue
+              const count = counts.get(login) || 0
+              if (count >= 5) continue
+              counts.set(login, count + 1)
+              accepted.push({
+                id: String(issue.number),
+                sender,
+                letter,
+                createdAt: issue.created_at
+              })
+            }
+            if (accepted.length) {
+              const stored = await github.rest.repos.getContent({ owner, repo, path: 'gifts.json' })
+              const current = JSON.parse(Buffer.from(stored.data.content, 'base64').toString('utf8'))
+              const existing = Array.isArray(current.gifts) ? current.gifts : []
+              const known = new Set(existing.map(gift => String(gift.id)))
+              const additions = accepted.filter(gift => !known.has(String(gift.id)))
+              const gifts = [...additions, ...existing].slice(0, 200)
+              if (additions.length) {
+                await github.rest.repos.createOrUpdateFileContents({
+                  owner,
+                  repo,
+                  path: 'gifts.json',
+                  message: 'Add gift letters',
+                  content: Buffer.from(JSON.stringify({ gifts }, null, 2)).toString('base64'),
+                  sha: stored.data.sha
+                })
+              }
+            }
+            for (const issue_number of handled) {
+              await github.rest.issues.update({ owner, repo, issue_number, state: 'closed' })
+            }

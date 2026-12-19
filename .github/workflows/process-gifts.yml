@@ -50,7 +50,7 @@ jobs:
               } catch {
                 continue
               }
-              const clean = value => typeof value === 'string' ? value.normalize('NFC').replace(/[\\u0000-\\u001f\\u007f]/g, '').trim() : ''
+              const clean = value => typeof value === 'string' ? value.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, '').trim() : ''
               const sender = clean(payload.sender)
               const letter = clean(payload.letter)
               const login = issue.user?.login

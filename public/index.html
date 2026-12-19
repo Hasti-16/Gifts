@@ -585,7 +585,7 @@ reduced.addEventListener('change',()=>{
   }else startSpin()
 })
 async function fetchGifts(){
-   const response=await fetch('https://raw.githubusercontent.com/Hasti-16/Gifts/main/gifts.json?t='+Date.now(),{headers:{'Accept':'application/json'},cache:'no-store'})
+   const response=await fetch('https://raw.githubusercontent.com/Hasti-16/hasti-16.github.io/main/gifts.json?t='+Date.now(),{headers:{'Accept':'application/json'},cache:'no-store'})
    if(!response.ok)throw new Error('gift_list_unavailable')
    const result=await response.json()
    return Array.isArray(result.gifts)?result.gifts:[]
@@ -669,7 +669,7 @@ form.onsubmit=e=>{
   if(invalid.length){invalid[0].focus();return}
   if(form.elements.website.value.trim())return
   const payload={sender:form.elements.sender.value.trim(),letter:form.elements.letter.value.trim()}
-  const issueUrl=new URL('https://github.com/Hasti-16/Gifts/issues/new')
+  const issueUrl=new URL('https://github.com/Hasti-16/hasti-16.github.io/issues/new')
   issueUrl.searchParams.set('title','Hasti Gift')
   issueUrl.searchParams.set('body',JSON.stringify(payload))
   wrapScene.hidden=false

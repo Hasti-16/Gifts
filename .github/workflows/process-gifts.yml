@@ -51,7 +51,7 @@ jobs:
               const existing = Array.isArray(current.gifts) ? current.gifts : []
               const known = new Set(existing.map(gift => String(gift.id)))
               const additions = accepted.filter(gift => !known.has(String(gift.id)))
-              const gifts = [...additions, ...existing].slice(0, 200)
+              const gifts = [...additions, ...existing]
               if (additions.length) {
                 await github.rest.repos.createOrUpdateFileContents({
                   owner,

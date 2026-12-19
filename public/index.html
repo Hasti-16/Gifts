@@ -640,6 +640,16 @@ function renderGifts(fresh=false){
   })
 }
 fetchGifts().then(items=>{gifts.push(...items);renderGifts()}).catch(()=>{notice.textContent='هدیه‌ها بارگذاری نشدن.'})
+setInterval(async()=>{
+  if(modal.open)return
+  try{
+    const latest=await fetchGifts()
+    if(JSON.stringify(latest)!==JSON.stringify(gifts)){
+      gifts.splice(0,gifts.length,...latest)
+      renderGifts()
+    }
+  }catch{}
+},45000)
 const required=all('#giftForm [required]')
 function validate(field){
   const valid=Boolean(field.value.trim())

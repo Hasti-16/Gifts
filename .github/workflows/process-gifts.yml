@@ -24,22 +24,6 @@ jobs:
               .filter(issue => issue.title === 'Hasti Gift' && !issue.pull_request)
               .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
             if (!batch.length) return
-            const batchNumbers = new Set(batch.map(issue => issue.number))
-            const cutoff = Date.now() - 24 * 60 * 60 * 1000
-            const recent = await github.paginate(github.rest.issues.listForRepo, {
-              owner,
-              repo,
-              state: 'all',
-              since: new Date(cutoff).toISOString(),
-              per_page: 100
-            })
-            const counts = new Map()
-            for (const issue of recent) {
-              const login = issue.user?.login
-              if (issue.title === 'Hasti Gift' && login && !batchNumbers.has(issue.number) && new Date(issue.created_at).getTime() >= cutoff) {
-                counts.set(login, (counts.get(login) || 0) + 1)
-              }
-            }
             const accepted = []
             const handled = []
             for (const issue of batch) {
@@ -53,11 +37,7 @@ jobs:
               const clean = value => typeof value === 'string' ? value.normalize('NFC').replace(/[\u0000-\u001f\u007f]/g, '').trim() : ''
               const sender = clean(payload.sender)
               const letter = clean(payload.letter)
-              const login = issue.user?.login
-              if (!login || sender.length < 1 || sender.length > 48 || letter.length < 5 || letter.length > 1200) continue
-              const count = counts.get(login) || 0
-              if (count >= 5) continue
-              counts.set(login, count + 1)
+              if (sender.length < 1 || sender.length > 48 || letter.length < 5 || letter.length > 1200) continue
               accepted.push({
                 id: String(issue.number),
                 sender,
